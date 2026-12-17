@@ -1,0 +1,9 @@
+node_modules/
+.env
+
+# Lokale SQLite-databases
+*.db
+*.db-journal
+
+# Door Prisma gegenereerde clients (worden aangemaakt bij npm install)
+**/src/generated/

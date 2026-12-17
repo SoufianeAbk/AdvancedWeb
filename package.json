@@ -1,0 +1,49 @@
+{
+  "name": "advancedweb",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bibliotheekplatform met een API Gateway, een interne reviews-microservice en een externe mail-service",
+  "type": "module",
+  "scripts": {
+    "run": "docker compose up -d rabbitmq && npm start",
+    "start": "npm run db:push && concurrently -k -n api,reviews,mail -c blue,green,magenta \"npm run start:api\" \"npm run start:reviews\" \"npm run start:mail\"",
+    "start:api": "tsx api-server/src/server.ts",
+    "start:reviews": "tsx reviews-service/src/server.ts",
+    "start:mail": "tsx mail-service/src/server.ts",
+    "db:generate": "prisma generate --config api-server/prisma.config.ts && prisma generate --config reviews-service/prisma.config.ts && prisma generate --config mail-service/prisma.config.ts",
+    "db:push": "prisma db push --config api-server/prisma.config.ts && prisma db push --config reviews-service/prisma.config.ts && prisma db push --config mail-service/prisma.config.ts",
+    "postinstall": "npm run db:generate",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "docker build -t advancedweb ."
+  },
+  "dependencies": {
+    "@prisma/adapter-better-sqlite3": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "amqplib": "^2.4.4",
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "http-proxy-middleware": "^4.2.2",
+    "jsonwebtoken": "^9.0.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^26.6.12",
+    "@types/supertest": "^7.2.1",
+    "concurrently": "^10.1.0",
+    "prisma": "^7.10.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "esbuild@0.28.2": true,
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true
+  }
+}
