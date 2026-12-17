@@ -1,0 +1,44 @@
+// Databaseschema van de API-server: gebruikers, boeken en ontvangen events.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+}
+
+model Book {
+  id          Int      @id @default(autoincrement())
+  title       String
+  author      String
+  year        Int
+  isbn        String   @unique
+  description String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Events die de microservices via RabbitMQ terugsturen.
+model Event {
+  id         Int      @id @default(autoincrement())
+  type       String
+  source     String
+  payload    String
+  receivedAt DateTime @default(now())
+}
