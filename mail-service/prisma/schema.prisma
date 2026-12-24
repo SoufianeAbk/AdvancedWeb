@@ -1,0 +1,41 @@
+// Databaseschema van de externe mail-service (eigen deel van de database).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum MailStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+// Van een API-key bewaren we enkel een hash en een herkenbaar prefix.
+model ApiKey {
+  id        Int      @id @default(autoincrement())
+  name      String
+  prefix    String
+  keyHash   String   @unique
+  isAdmin   Boolean  @default(false)
+  revoked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  mails     Mail[]
+}
+
+model Mail {
+  id        Int        @id @default(autoincrement())
+  to        String
+  subject   String
+  body      String
+  reference String?
+  status    MailStatus @default(QUEUED)
+  apiKeyId  Int
+  apiKey    ApiKey     @relation(fields: [apiKeyId], references: [id])
+  createdAt DateTime   @default(now())
+  sentAt    DateTime?
+}
