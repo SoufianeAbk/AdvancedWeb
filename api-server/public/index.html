@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bibliotheek</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Bibliotheek</h1>
+    <div id="session"></div>
+  </header>
+
+  <nav id="tabs">
+    <button data-tab="books" class="active">Boeken</button>
+    <button data-tab="reviews">Recensies</button>
+    <button data-tab="mails">Boektip mailen</button>
+    <button data-tab="status">Status</button>
+    <button data-tab="keys" class="admin-only">API-keys</button>
+    <button data-tab="docs">Documentatie</button>
+    <button data-tab="account">Account</button>
+  </nav>
+
+  <div class="layout">
+    <main>
+      <!-- Boeken: lezen is publiek, beheren enkel voor beheerders -->
+      <section id="tab-books" class="tab active">
+        <form id="search-form" class="row">
+          <input name="search" placeholder="Zoek op titel of auteur">
+          <button>Zoeken</button>
+        </form>
+        <table>
+          <thead><tr><th>Titel</th><th>Auteur</th><th>Jaar</th><th>ISBN</th><th></th></tr></thead>
+          <tbody id="book-list"></tbody>
+        </table>
+        <form id="book-form" class="card admin-only" data-new-label="toevoegen">
+          <h2>Boek <span class="mode">toevoegen</span></h2>
+          <input type="hidden" name="id">
+          <label>Titel <input name="title"></label>
+          <label>Auteur <input name="author"></label>
+          <label>Jaar <input name="year" type="number"></label>
+          <label>ISBN <input name="isbn" placeholder="10 of 13 cijfers"></label>
+          <label>Beschrijving <textarea name="description" rows="2"></textarea></label>
+          <div class="row">
+            <button>Opslaan</button>
+            <button type="button" class="secondary" data-reset="book-form">Nieuw boek</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Recensies: via de proxy naar de interne reviews-microservice -->
+      <section id="tab-reviews" class="tab">
+        <label>Boek <select id="review-book" class="book-select"></select></label>
+        <ul id="review-list" class="list"></ul>
+        <form id="review-form" class="card user-only" data-new-label="schrijven">
+          <h2>Recensie <span class="mode">schrijven</span></h2>
+          <input type="hidden" name="id">
+          <label>Score
+            <select name="rating">
+              <option value="5">5 - Uitstekend</option>
+              <option value="4">4 - Goed</option>
+              <option value="3">3 - Gemiddeld</option>
+              <option value="2">2 - Matig</option>
+              <option value="1">1 - Slecht</option>
+            </select>
+          </label>
+          <label>Commentaar <textarea name="comment" rows="3"></textarea></label>
+          <div class="row">
+            <button>Opslaan</button>
+            <button type="button" class="secondary" data-reset="review-form">Nieuwe recensie</button>
+          </div>
+        </form>
+        <p class="guest-only hint">Log in om een recensie te schrijven.</p>
+      </section>
+
+      <!-- Mails: lange taak via de externe mail-service -->
+      <section id="tab-mails" class="tab">
+        <form id="mail-form" class="card user-only">
+          <h2>Mail een boektip naar een vriend</h2>
+          <label>Boek <select name="bookId" class="book-select"></select></label>
+          <label>E-mailadres <input name="to" placeholder="vriend@mail.be"></label>
+          <label>Bericht <textarea name="message" rows="2"></textarea></label>
+          <button>Versturen</button>
+          <p class="hint">Versturen duurt enkele seconden. Adressen op <code>@fail.test</code> mislukken altijd.</p>
+        </form>
+        <h2 class="user-only">Mijn mails</h2>
+        <table class="user-only">
+          <thead><tr><th>#</th><th>Aan</th><th>Onderwerp</th><th>Status</th><th>Verstuurd op</th></tr></thead>
+          <tbody id="mail-list"></tbody>
+        </table>
+        <p class="guest-only hint">Log in om boektips te mailen.</p>
+      </section>
+
+      <!-- Status: health checks en tellers op basis van de RabbitMQ-events -->
+      <section id="tab-status" class="tab">
+        <div class="row"><button id="status-refresh">Vernieuwen</button></div>
+        <div id="status-services" class="stats"></div>
+        <div id="status-counters" class="stats"></div>
+        <h2>Laatste events</h2>
+        <table>
+          <thead><tr><th>Type</th><th>Bron</th><th>Ontvangen</th></tr></thead>
+          <tbody id="event-list"></tbody>
+        </table>
+      </section>
+
+      <!-- API-keys: beheer van de keys van de mail-service -->
+      <section id="tab-keys" class="tab">
+        <form id="key-form" class="row">
+          <input name="name" placeholder="Naam van de nieuwe key">
+          <button>Key aanmaken</button>
+        </form>
+        <div id="new-key" class="card highlight hidden"></div>
+        <table>
+          <thead><tr><th>#</th><th>Naam</th><th>Prefix</th><th>Type</th><th>Status</th><th></th></tr></thead>
+          <tbody id="key-list"></tbody>
+        </table>
+      </section>
+
+      <!-- Documentatie van de gateway en beide microservices -->
+      <section id="tab-docs" class="tab">
+        <div id="docs"></div>
+      </section>
+
+      <!-- Account: registreren, inloggen en profiel -->
+      <section id="tab-account" class="tab">
+        <div class="guest-only columns">
+          <form id="login-form" class="card">
+            <h2>Inloggen</h2>
+            <label>E-mailadres <input name="email"></label>
+            <label>Wachtwoord <input name="password" type="password"></label>
+            <button>Inloggen</button>
+          </form>
+          <form id="register-form" class="card">
+            <h2>Registreren</h2>
+            <label>Naam <input name="name"></label>
+            <label>E-mailadres <input name="email"></label>
+            <label>Wachtwoord <input name="password" type="password" placeholder="minstens 8 tekens"></label>
+            <button>Registreren</button>
+          </form>
+        </div>
+        <div class="user-only card">
+          <h2>Mijn profiel</h2>
+          <dl id="profile"></dl>
+          <button id="logout">Uitloggen</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Toont het resultaat van elke API-call -->
+    <aside>
+      <h2>Laatste API-call</h2>
+      <p id="response-line" class="hint">Nog geen call uitgevoerd.</p>
+      <pre id="response-body"></pre>
+    </aside>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>
