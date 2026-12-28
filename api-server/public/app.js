@@ -22,6 +22,19 @@ function formatDate(value) {
   return value ? new Date(value).toLocaleString("nl-BE") : "-";
 }
 
+function stars(rating) {
+  return "★".repeat(rating) + "☆".repeat(5 - rating);
+}
+
+// Toont de velden van één item in het detailvenster.
+function showDetail(title, fields) {
+  $("#detail-title").textContent = title;
+  $("#detail-fields").innerHTML = Object.entries(fields)
+    .map(([label, value]) => `<dt>${label}</dt><dd>${escapeHtml(value)}</dd>`)
+    .join("");
+  $("#detail").showModal();
+}
+
 function readForm(form) {
   return Object.fromEntries(new FormData(form));
 }
@@ -176,9 +189,12 @@ function renderBooks() {
       <td>${escapeHtml(book.author)}</td>
       <td>${escapeHtml(book.year)}</td>
       <td>${escapeHtml(book.isbn)}</td>
-      <td class="actions admin-only">
-        <button class="small secondary" data-edit-book="${book.id}">Bewerken</button>
-        <button class="small danger" data-delete-book="${book.id}">Verwijderen</button>
+      <td class="actions">
+        <button class="small secondary" data-show-book="${book.id}">Details</button>
+        <span class="admin-only">
+          <button class="small secondary" data-edit-book="${book.id}">Bewerken</button>
+          <button class="small danger" data-delete-book="${book.id}">Verwijderen</button>
+        </span>
       </td>
     </tr>`);
   $("#book-list").innerHTML = rows.join("") || `<tr><td colspan="5" class="hint">Geen boeken gevonden.</td></tr>`;
@@ -189,8 +205,20 @@ $("#search-form").addEventListener("submit", (event) => {
   run(loadBooks);
 });
 
+// Haalt één boek opnieuw op, zodat het detailvenster de actuele gegevens toont.
+async function openBook(id) {
+  const book = await api("GET", `/books/${id}`);
+  showDetail(book.title, {
+    Auteur: book.author,
+    Jaar: book.year,
+    ISBN: book.isbn,
+    Beschrijving: book.description || "-",
+  });
+}
+
 $("#book-list").addEventListener("click", (event) => {
-  const { editBook, deleteBook } = event.target.dataset;
+  const { showBook, editBook, deleteBook } = event.target.dataset;
+  if (showBook) run(() => openBook(showBook));
   if (editBook) {
     setEditing($("#book-form"), state.books.find((book) => book.id === Number(editBook)));
   }
@@ -240,9 +268,10 @@ function canModify(review) {
 function renderReviews() {
   const items = state.reviews.map((review) => `
     <li>
-      <strong>${"★".repeat(review.rating)}${"☆".repeat(5 - review.rating)}</strong>
+      <strong>${stars(review.rating)}</strong>
       door ${escapeHtml(review.userName)} <span class="hint">${formatDate(review.createdAt)}</span>
       <p>${escapeHtml(review.comment)}</p>
+      <button class="small secondary" data-show-review="${review.id}">Details</button>
       ${canModify(review) ? `
         <button class="small secondary" data-edit-review="${review.id}">Bewerken</button>
         <button class="small danger" data-delete-review="${review.id}">Verwijderen</button>` : ""}
@@ -252,8 +281,19 @@ function renderReviews() {
 
 $("#review-book").addEventListener("change", () => run(loadReviews));
 
+// Haalt één recensie op via de proxy en toont ze in het detailvenster.
+async function openReview(id) {
+  const review = await api("GET", `/reviews/${id}`);
+  showDetail(`Recensie van ${review.userName}`, {
+    Score: stars(review.rating),
+    Geplaatst: formatDate(review.createdAt),
+    Commentaar: review.comment,
+  });
+}
+
 $("#review-list").addEventListener("click", (event) => {
-  const { editReview, deleteReview } = event.target.dataset;
+  const { showReview, editReview, deleteReview } = event.target.dataset;
+  if (showReview) run(() => openReview(showReview));
   if (editReview) {
     setEditing($("#review-form"), state.reviews.find((review) => review.id === Number(editReview)));
   }

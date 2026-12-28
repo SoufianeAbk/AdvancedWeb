@@ -24,6 +24,8 @@ body {
 
 header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
   justify-content: space-between;
   align-items: center;
   padding: 1rem 2rem;
@@ -316,8 +318,74 @@ body:not(.is-admin) .admin-only {
   background: var(--error);
 }
 
-@media (max-width: 1100px) {
+dialog {
+  width: min(480px, 90vw);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+dialog h2 {
+  margin-top: 0;
+}
+
+dt {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+dd {
+  margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1250px) {
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Op een smal scherm staan de cellen van een tabelrij onder elkaar, zodat er niets buiten beeld valt. */
+@media (max-width: 700px) {
+  header,
+  nav,
+  .layout {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .row input {
+    min-width: 0;
+  }
+
+  thead {
+    display: none;
+  }
+
+  table,
+  tbody,
+  tr,
+  td {
+    display: block;
+  }
+
+  tr {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: 0.15rem 0.75rem;
+    border: none;
+    overflow-wrap: anywhere;
+  }
+
+  td.actions {
+    white-space: normal;
+    text-align: left;
   }
 }
