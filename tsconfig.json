@@ -11,5 +11,5 @@
     "isolatedModules": true
   },
   "include": ["api-server", "reviews-service", "mail-service", "vitest.config.ts", "vitest.global-setup.ts"],
-  "exclude": ["node_modules", "**/public"]
+  "exclude": ["**/node_modules", "**/public"]
 }

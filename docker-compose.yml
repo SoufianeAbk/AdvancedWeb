@@ -6,14 +6,51 @@ services:
       - "5672:5672"
       - "15672:15672"
 
-  # Het volledige project als Docker-image (npm run build).
-  app:
-    image: advancedweb
-    build: .
+  # Elke server heeft een eigen image (npm run build) en kan apart uitgerold worden.
+  # De containers krijgen ook de instellingen uit .env (als dat bestaat); de adressen en
+  # poorten onder environment liggen binnen Docker vast en gaan daarop voor.
+  api:
+    image: advancedweb-api
+    build: ./api-server
     depends_on:
       - rabbitmq
+      - reviews
+      - mail
+    env_file:
+      - path: .env
+        required: false
     environment:
+      API_PORT: 3000
       RABBITMQ_URL: amqp://rabbitmq:5672
+      REVIEWS_SERVICE_URL: http://reviews:3001
+      MAIL_SERVICE_URL: http://mail:3002
     ports:
       - "3000:3000"
+
+  # Interne microservice: geen poort naar buiten, enkel bereikbaar via de gateway.
+  reviews:
+    image: advancedweb-reviews
+    build: ./reviews-service
+    depends_on:
+      - rabbitmq
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      REVIEWS_PORT: 3001
+      RABBITMQ_URL: amqp://rabbitmq:5672
+
+  # Externe API: ook rechtstreeks bereikbaar met een X-API-Key.
+  mail:
+    image: advancedweb-mail
+    build: ./mail-service
+    depends_on:
+      - rabbitmq
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MAIL_PORT: 3002
+      RABBITMQ_URL: amqp://rabbitmq:5672
+    ports:
       - "3002:3002"

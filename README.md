@@ -12,6 +12,10 @@ Het project bestaat uit drie servers:
 
 Daarnaast draait **RabbitMQ** (via Docker) voor de events van de microservices naar de API-server.
 
+Elke server is een apart npm-project met een eigen `package.json`, database en `Dockerfile`, en kan dus apart gebouwd en uitgerold worden.
+
+> **Het versturen van mails is gesimuleerd:** er gaat geen echte e-mail de deur uit. De mail-service wacht enkele seconden en zet de status dan op `SENT`, of op `FAILED` voor adressen op `@fail.test`. Zo kan je de lange taak testen zonder mailserver.
+
 ```
 Browser ──► API-server :3000 (front-end + API Gateway) ──► SQLite: gebruikers, boeken, events
                 │ proxy                 │ fetch + X-API-Key             ▲
@@ -24,13 +28,13 @@ Browser ──► API-server :3000 (front-end + API Gateway) ──► SQLite: g
 
 ## Vereisten
 
-- [Node.js](https://nodejs.org) 22 of hoger (ontwikkeld met Node 26) en npm
+- [Node.js](https://nodejs.org) 22 (vanaf 22.15), 24, of 26 en hoger (ontwikkeld met Node 26) en npm
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) voor RabbitMQ en voor `npm run build`
 
 ## Installeren en opstarten
 
 ```bash
-npm install     # installeert alles en genereert de drie Prisma-clients
+npm install     # installeert ook de drie servers en genereert hun Prisma-clients
 npm run run     # start RabbitMQ (Docker) en daarna de drie servers
 ```
 
@@ -39,8 +43,8 @@ Open daarna **http://localhost:3000**.
 `npm run run` doet het volgende:
 
 1. `docker compose up -d rabbitmq` start RabbitMQ (beheerpagina op http://localhost:15672, login `guest` / `guest`).
-2. `prisma db push` maakt of actualiseert de drie SQLite-databases.
-3. `concurrently` start de API-server, de reviews-service en de mail-service in één terminal.
+2. `concurrently` start de API-server, de reviews-service en de mail-service in één terminal.
+3. Elke server maakt of actualiseert bij het starten zijn eigen SQLite-database (`prisma db push`).
 
 Bij de eerste start wordt automatisch een beheerder aangemaakt en worden enkele voorbeeldboeken toegevoegd:
 
@@ -54,12 +58,13 @@ Een gewone gebruiker maak je zelf aan via **Account → Registreren**.
 
 ### Configuratie (optioneel)
 
-Alle instellingen hebben een standaardwaarde. Wil je iets aanpassen, kopieer dan `.env.example` naar `.env`. De belangrijkste variabelen:
+Alle instellingen hebben een standaardwaarde. Wil je iets aanpassen, kopieer dan `.env.example` naar `.env`. Dat bestand geldt ook voor `docker compose up`; alleen de poorten en de adressen van de servers liggen binnen Docker vast. De belangrijkste variabelen:
 
 | Variabele | Standaard | Betekenis |
 | --- | --- | --- |
 | `JWT_SECRET` | `verander-dit-geheim` | Geheim om de JWT-tokens te ondertekenen |
 | `MAIL_SERVICE_API_KEY` | `gateway-admin-key` | Admin-API-key waarmee de API-server de mail-service aanspreekt |
+| `GATEWAY_KEY` | `intern-gateway-geheim` | Gedeelde sleutel tussen de API-server en de reviews-service |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | zie tabel hierboven | Beheerder die bij het opstarten wordt aangemaakt |
 | `MAIL_DELAY_MS` | `3000` | Hoe lang het versturen van één mail duurt |
 | `RABBITMQ_URL` | `amqp://localhost:5672` | Adres van RabbitMQ |
@@ -71,7 +76,7 @@ Alle instellingen hebben een standaardwaarde. Wil je iets aanpassen, kopieer dan
 | `npm run run` | Start RabbitMQ en alle servers |
 | `npm start` | Start de drie servers (zonder Docker) |
 | `npm test` | Voert alle unit-, integratie- en contracttests uit |
-| `npm run build` | Maakt de Docker-image `advancedweb` |
+| `npm run build` | Maakt de Docker-images `advancedweb-api`, `advancedweb-reviews` en `advancedweb-mail` |
 | `npm run typecheck` | Controleert alle TypeScript-code |
 
 ## Wat doet de service?
@@ -80,8 +85,8 @@ De front-end (pure HTML, CSS en JavaScript in `api-server/public`) spreekt alle 
 
 | Tab | Functionaliteit | Wie |
 | --- | --- | --- |
-| Boeken | Zoeken op titel of auteur; boeken toevoegen, wijzigen en verwijderen | iedereen / beheerder |
-| Recensies | Recensies per boek lezen, schrijven, wijzigen en verwijderen (via de reviews-microservice) | iedereen / ingelogd / eigenaar of beheerder |
+| Boeken | Zoeken op titel of auteur en de details van een boek bekijken; boeken toevoegen, wijzigen en verwijderen | iedereen / beheerder |
+| Recensies | Recensies per boek lezen en de details van een recensie bekijken; schrijven, wijzigen en verwijderen (via de reviews-microservice) | iedereen / ingelogd / eigenaar of beheerder |
 | Boektip mailen | Een boek per mail aanraden; de status volgt live van `QUEUED` naar `SENT` of `FAILED` | ingelogd |
 | Status | Bereikbaarheid van de servers en tellers van de ontvangen events (verstuurde mails, recensies …) | iedereen |
 | API-keys | API-keys van de mail-service aanmaken, bekijken en intrekken | beheerder |
@@ -132,15 +137,17 @@ De tests draaien op aparte test-databases (`prisma/test.db`) die bij elke testru
 | `api-server/tests/unit/book.service.test.ts` | unit | tijdstempels strippen, dubbel ISBN (409) met gemockte datalaag |
 | `api-server/tests/unit/middleware.test.ts` | unit | authenticatie (401), autorisatie (403), validatie (400), id-controle |
 | `api-server/tests/unit/mail-client.test.ts` | unit | `fetch` naar de mail-service: X-API-Key, 503, 504, 404, 502 en contractcontrole |
-| `api-server/tests/integration/api.test.ts` | integratie | `/api/auth/register`, `/api/auth/login`, `/api/auth/me` en de volledige `/api/books`-flow |
+| `api-server/tests/integration/api.test.ts` | integratie | `/api/auth/register` (ook twee keer tegelijk), `/api/auth/login`, `/api/auth/me`, de volledige `/api/books`-flow, 413 bij een te grote body en 404 voor een recensie over een onbestaand boek |
 | `reviews-service/tests/review.service.test.ts` | unit | volledige CRUD van de microservice, events en eigenaarschap |
+| `reviews-service/tests/publisher.test.ts` | unit | events worden bewaard en alsnog verstuurd als RabbitMQ weg was |
+| `reviews-service/tests/gateway-key.test.ts` | integratie | de reviews-service weigert requests die niet van de gateway komen (401) |
 | `mail-service/tests/contract.test.ts` | contract | de mail-service antwoordt volgens het contract van de API-server |
 
 ### Manueel testen via de front-end
 
 1. Open http://localhost:3000 en kijk in **Documentatie** welke routes er zijn.
 2. Log in **Account** in met een fout wachtwoord: je krijgt een rode melding en in het paneel de 401 van de API.
-3. Registreer een gebruiker in **Account**, schrijf een recensie in **Recensies** en pas ze aan.
+3. Registreer een gebruiker in **Account**, schrijf een recensie in **Recensies** en pas ze aan. De knop **Details** (bij boeken en recensies) haalt dat ene item op via `GET /api/books/:id` of `GET /api/reviews/:id`.
 4. Mail in **Boektip mailen** een boek naar `iemand@mail.be` (wordt `SENT`) en naar `iemand@fail.test` (wordt `FAILED`).
 5. Bekijk in **Status** dat de tellers *Mails verstuurd*, *Mails mislukt* en *Recensies geschreven* zijn opgehoogd door de events.
 6. Log in als beheerder, maak in **API-keys** een nieuwe key aan en gebruik die hieronder rechtstreeks op de mail-service.
@@ -178,6 +185,10 @@ Elke server is opgesplitst in dezelfde mappen:
 
 Na registreren of inloggen krijgt de gebruiker een **JWT** (2 uur geldig) die de front-end meestuurt in de header `Authorization: Bearer …`. De middleware `authenticate` controleert de token, `requireRole("ADMIN")` controleert de rol. Recensies mag enkel de schrijver of een beheerder aanpassen; die controle doet de reviews-service op basis van de gebruiker die de gateway meestuurt in de headers `X-User-Id`, `X-User-Name` en `X-User-Role`. De gateway verwijdert die headers altijd eerst, zodat een client ze niet kan vervalsen.
 
+De reviews-service aanvaardt die headers alleen van de gateway: elke request naar `/reviews` moet de gedeelde sleutel `X-Gateway-Key` bevatten, anders volgt 401. Rechtstreeks op poort 3001 kan niemand zich dus als beheerder voordoen. Kies buiten je eigen computer een eigen `GATEWAY_KEY` en `JWT_SECRET`.
+
+Bij een nieuwe recensie controleert de gateway eerst of het boek bestaat (anders 404), omdat de boeken in zijn database staan.
+
 ### Rate limiting
 
 | Limiet | Waar | Waarom |
@@ -189,23 +200,24 @@ Na registreren of inloggen krijgt de gebruiker een **JWT** (2 uur geldig) die de
 
 ### Microservices en events
 
-- De **reviews-service** wordt via `http-proxy-middleware` aangesproken. Ze heeft een eigen map, server en database, en kan dus apart gedeployd worden door een ander team.
+- De **reviews-service** wordt via `http-proxy-middleware` aangesproken. Ze heeft een eigen map, `package.json`, `Dockerfile`, server en database, en kan dus apart gedeployd worden door een ander team.
 - De **mail-service** wordt met `fetch` aangesproken (met een time-out van 5 seconden). Ze antwoordt meteen met **202 Accepted** en verstuurt de mail op de achtergrond. De API-server vertaalt fouten: niet bereikbaar → 503, te traag → 504, serverfout of ongeldig antwoord → 502.
 - Beide services sturen events naar de RabbitMQ-queue `events`: `review.created`, `review.updated`, `review.deleted`, `mail.sent` en `mail.failed`. De API-server leest ze, valideert ze en bewaart ze in zijn eigen database. `GET /api/status` telt ze per type.
+- Is RabbitMQ even onbereikbaar, dan bewaart de service het event en verstuurt ze het zodra de verbinding terug is; het verdwijnt pas als RabbitMQ de ontvangst bevestigt. Die wachtrij zit in het geheugen: herstart je de service tijdens de uitval, dan zijn die events weg.
 - Elke server heeft een eigen SQLite-bestand (`<server>/prisma/dev.db`): zo gebruikt elke service een apart deel van de database.
 
 ### API-keys
 
-De mail-service bewaart enkel een SHA-256-hash en een herkenbaar prefix van elke key. De volledige key wordt maar één keer getoond, bij het aanmaken. Admin-keys mogen keys beheren, gewone keys enkel mails versturen en hun eigen mails opvragen. Een ingetrokken key geeft meteen 401.
+De mail-service bewaart enkel een SHA-256-hash en een herkenbaar prefix van elke key. De volledige key wordt maar één keer getoond, bij het aanmaken. Admin-keys mogen keys beheren, gewone keys enkel mails versturen en hun eigen mails opvragen. Enkel een admin-key mag een `reference` meegeven: daarmee koppelt de API-server een mail aan een gebruiker, en zo kan een klant niets in iemands lijst plaatsen. Een ingetrokken key geeft meteen 401.
 
 ## Docker
 
 ```bash
-npm run build          # maakt de image "advancedweb"
-docker compose up      # start RabbitMQ en de image samen
+npm run build          # maakt de drie images
+docker compose up      # start RabbitMQ en de drie containers samen
 ```
 
-De image bevat de drie servers; poort 3000 (front-end en gateway) en 3002 (externe mail-service) worden opengezet. De reviews-service blijft intern.
+Elke server heeft een eigen image dat volledig vanuit zijn eigen map gebouwd wordt, bv. `docker build -t advancedweb-reviews reviews-service`. Poort 3000 (front-end en gateway) en 3002 (externe mail-service) worden opengezet. De reviews-service blijft intern.
 
 ## Mapstructuur
 
@@ -220,10 +232,11 @@ De image bevat de drie servers; poort 3000 (front-end en gateway) en 3002 (exter
 │   │   ├── events/consumer.ts     # leest events uit RabbitMQ
 │   │   ├── app.ts                 # Express-app
 │   │   └── server.ts              # opstarten
-│   └── tests/                     # unit- en integratietests
+│   ├── tests/                     # unit- en integratietests
+│   ├── Dockerfile
+│   └── package.json               # eigen dependencies
 ├── reviews-service/               # interne microservice (zelfde opbouw)
 ├── mail-service/                  # externe API (zelfde opbouw)
-├── docker-compose.yml             # RabbitMQ + image
-├── Dockerfile
-└── package.json
+├── docker-compose.yml             # RabbitMQ + de drie images
+└── package.json                   # scripts voor het hele project en de testtools
 ```

@@ -1,0 +1,36 @@
+{
+  "name": "api-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Front-end en API Gateway van het bibliotheekplatform",
+  "type": "module",
+  "scripts": {
+    "start": "npm run db:push && tsx src/server.ts",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "postinstall": "npm run db:generate"
+  },
+  "dependencies": {
+    "@prisma/adapter-better-sqlite3": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "amqplib": "^2.4.4",
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "http-proxy-middleware": "^4.2.2",
+    "jsonwebtoken": "^9.0.3",
+    "prisma": "^7.10.1",
+    "tsx": "^4.23.16",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "esbuild@0.28.2": true,
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true
+  }
+}
