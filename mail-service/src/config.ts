@@ -1,7 +1,9 @@
 import { existsSync } from "node:fs";
+import path from "node:path";
 
-// Laadt een optioneel .env-bestand; zonder .env gelden de standaardwaarden.
-if (existsSync(".env")) process.loadEnvFile(".env");
+// Laadt een optioneel .env-bestand uit de hoofdmap; zonder .env gelden de standaardwaarden.
+const envFile = path.join(import.meta.dirname, "..", "..", ".env");
+if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const env = process.env;
 

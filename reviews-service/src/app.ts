@@ -1,7 +1,7 @@
 import express from "express";
 import { z } from "zod";
 import { reviewDocs } from "./api/docs";
-import { errorHandler, notFound } from "./api/http";
+import { errorHandler, notFound, requireGateway } from "./api/http";
 import { reviewRouter } from "./api/review.routes";
 
 // Validatiefouten van zod worden in het Nederlands teruggegeven.
@@ -18,7 +18,7 @@ export function createApp() {
   app.get("/docs", (_req, res) => {
     res.json(reviewDocs);
   });
-  app.use("/reviews", reviewRouter);
+  app.use("/reviews", requireGateway, reviewRouter);
 
   app.use(notFound);
   app.use(errorHandler);

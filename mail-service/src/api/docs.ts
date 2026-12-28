@@ -4,9 +4,9 @@ export const mailDocs = [
   { method: "GET", path: "/health", access: "publiek", description: "Health check", responses: { 200: "Service draait" } },
   { method: "GET", path: "/docs", access: "publiek", description: "Deze documentatie", responses: { 200: "Lijst van routes" } },
   {
-    method: "POST", path: "/mails", access: "X-API-Key", description: "Zet een mail in de wachtrij; versturen duurt enkele seconden (adressen op @fail.test mislukken)",
-    body: { to: "lezer@mail.be", subject: "Boektip", body: "Lees dit boek!", reference: "optioneel-eigen-kenmerk" },
-    responses: { 202: "Mail met status QUEUED (later event mail.sent of mail.failed)", 400: "Ongeldige invoer", 401: "Geen of ongeldige key", 429: "Limiet van 30 requests per minuut" },
+    method: "POST", path: "/mails", access: "X-API-Key", description: "Zet een mail in de wachtrij; versturen duurt enkele seconden (adressen op @fail.test mislukken). Enkel een admin-key mag ook een reference (kenmerk) meegeven",
+    body: { to: "lezer@mail.be", subject: "Boektip", body: "Lees dit boek!" },
+    responses: { 202: "Mail met status QUEUED (later event mail.sent of mail.failed)", 400: "Ongeldige invoer", 401: "Geen of ongeldige key", 403: "reference meegegeven zonder admin-key", 429: "Limiet van 30 requests per minuut" },
   },
   { method: "GET", path: "/mails?reference=", access: "X-API-Key", description: "Mails van deze key (admin-key: alle mails)", responses: { 200: "Lijst van mails", 401: "Geen of ongeldige key" } },
   { method: "GET", path: "/mails/:id", access: "X-API-Key", description: "Status van één mail: QUEUED, SENT of FAILED", responses: { 200: "Mail", 401: "Geen of ongeldige key", 404: "Niet gevonden" } },

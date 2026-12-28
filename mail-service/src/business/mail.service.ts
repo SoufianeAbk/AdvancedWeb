@@ -35,6 +35,11 @@ function scheduleDelivery(mail: Mail): void {
 }
 
 export async function queueMail(apiKey: ApiKey, input: MailInput): Promise<PublicMail> {
+  // Via de referentie koppelt de API-server een mail aan een gebruiker. Mocht elke klant ze kiezen,
+  // dan kon die een mail in andermans lijst zetten; daarom mag enkel een admin-key ze meegeven.
+  if (input.reference && !apiKey.isAdmin) {
+    throw new HttpError(403, "Enkel een admin-API-key mag een reference meegeven");
+  }
   const mail = await insertMail({ ...input, apiKeyId: apiKey.id });
   scheduleDelivery(mail);
   return toPublicMail(mail);

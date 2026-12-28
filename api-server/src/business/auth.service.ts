@@ -47,11 +47,13 @@ function withToken(user: User) {
 
 export async function register(input: RegisterInput) {
   const email = input.email.toLowerCase();
-  if (await findUserByEmail(email)) {
-    throw new HttpError(409, "Dit e-mailadres is al in gebruik");
-  }
   const password = await bcrypt.hash(input.password, 10);
-  return withToken(await createUser({ ...input, email, password }));
+  // De unieke index op e-mail beslist (Prisma-code P2002), ook als twee registraties tegelijk binnenkomen.
+  const user = await createUser({ ...input, email, password }).catch((error) => {
+    if (error.code === "P2002") throw new HttpError(409, "Dit e-mailadres is al in gebruik");
+    throw error;
+  });
+  return withToken(user);
 }
 
 export async function login(email: string, password: string) {

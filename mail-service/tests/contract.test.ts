@@ -80,10 +80,14 @@ describe("contract mail-service ↔ API-server", () => {
     expect(apiKeyContract.array().parse(list.body).map((item) => item.id)).toContain(key.id);
     expect(list.body[0]).not.toHaveProperty("keyHash");
 
-    // Een gewone key mag mails versturen, maar geen keys beheren.
-    const mailWithPartnerKey = await request(app).post("/mails").set("X-API-Key", key.key).send(newMail);
+    // Een gewone key mag mails versturen, maar geen keys beheren en geen reference kiezen.
+    const partnerMail = { ...newMail, reference: undefined };
+    const mailWithPartnerKey = await request(app).post("/mails").set("X-API-Key", key.key).send(partnerMail);
+    const withReference = await request(app).post("/mails").set("X-API-Key", key.key).send(newMail);
     const keysWithPartnerKey = await request(app).get("/keys").set("X-API-Key", key.key);
     expect(mailWithPartnerKey.status).toBe(202);
+    expect(withReference.status).toBe(403);
+    errorContract.parse(withReference.body);
     expect(keysWithPartnerKey.status).toBe(403);
 
     // Na het intrekken werkt de key niet meer.

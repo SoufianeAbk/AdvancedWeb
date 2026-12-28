@@ -37,6 +37,13 @@ describe("POST /api/auth/register en /api/auth/login", () => {
     expect(invalid.body.details).toHaveLength(3);
   });
 
+  it("geeft bij twee gelijktijdige registraties één 201 en één 409", async () => {
+    const twin = { ...user, email: "tweemaal@test.be" };
+    const responses = await Promise.all([1, 2].map(() => request(app).post("/api/auth/register").send(twin)));
+
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+  });
+
   it("logt in met juiste gegevens en weigert een fout wachtwoord", async () => {
     const ok = await request(app).post("/api/auth/login").send({ email: user.email, password: user.password });
     const wrong = await request(app).post("/api/auth/login").send({ email: user.email, password: "fout-wachtwoord" });
@@ -95,6 +102,7 @@ describe("/api/books", () => {
 
   it("geeft 400 bij een ongeldig id of ongeldige JSON", async () => {
     const badId = await request(app).get("/api/books/abc");
+    const hugeId = await request(app).get("/api/books/1e30");
     const badJson = await request(app)
       .post("/api/books")
       .set("Authorization", `Bearer ${adminToken}`)
@@ -102,6 +110,29 @@ describe("/api/books", () => {
       .send("{kapot");
 
     expect(badId.status).toBe(400);
+    expect(hugeId.status).toBe(400);
     expect(badJson.status).toBe(400);
+  });
+
+  it("geeft 413 bij een te grote body", async () => {
+    const response = await request(app)
+      .post("/api/books")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ ...book, description: "x".repeat(200_000) });
+
+    expect(response.status).toBe(413);
+    expect(response.body).toEqual({ error: "De body is te groot" });
+  });
+});
+
+describe("POST /api/reviews", () => {
+  it("weigert een recensie voor een onbestaand boek met 404", async () => {
+    const response = await request(app)
+      .post("/api/reviews")
+      .set("Authorization", `Bearer ${userToken}`)
+      .send({ bookId: 999999, rating: 4, comment: "Bestaat niet" });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "Boek niet gevonden" });
   });
 });

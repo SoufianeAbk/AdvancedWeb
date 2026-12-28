@@ -39,7 +39,7 @@ export const gatewayDocs: RouteDoc[] = [
   { method: "GET", path: "/api/reviews/:id", access: "publiek", description: "Eén recensie (proxy)", responses: { 200: "Recensie", 404: "Niet gevonden" } },
   {
     method: "POST", path: "/api/reviews", access: "ingelogd", description: "Schrijf een recensie (proxy)",
-    body: { bookId: 1, rating: 4, comment: "Aanrader!" }, responses: { 201: "Nieuwe recensie", 400: "Ongeldige invoer", 401: "Niet ingelogd" },
+    body: { bookId: 1, rating: 4, comment: "Aanrader!" }, responses: { 201: "Nieuwe recensie", 400: "Ongeldige invoer", 401: "Niet ingelogd", 404: "Boek niet gevonden" },
   },
   {
     method: "PUT", path: "/api/reviews/:id", access: "eigenaar of admin", description: "Wijzig een recensie (proxy)",

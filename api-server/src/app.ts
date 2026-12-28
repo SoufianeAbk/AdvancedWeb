@@ -16,7 +16,7 @@ export function createApp() {
   app.use(express.static(path.join(import.meta.dirname, "..", "public")));
   app.use("/api", apiLimiter);
 
-  // De proxy staat vóór de JSON-parser zodat de body ongewijzigd naar de microservice gaat.
+  // Vóór de globale JSON-parser: de proxy stuurt de body ongewijzigd door naar de microservice.
   app.use("/api/reviews", reviewRouter);
 
   app.use(express.json());

@@ -1,5 +1,6 @@
-import { Router, type NextFunction, type Request, type Response } from "express";
-import { createProxyMiddleware } from "http-proxy-middleware";
+import { json, Router, type NextFunction, type Request, type Response } from "express";
+import { createProxyMiddleware, fixRequestBody } from "http-proxy-middleware";
+import { getBook } from "../../business/book.service";
 import { config } from "../../config";
 import { authenticate } from "../middleware/auth";
 
@@ -13,19 +14,30 @@ function requireLoginForWrites(req: Request, res: Response, next: NextFunction):
   authenticate(req, res, next);
 }
 
-// Proxy naar de interne reviews-microservice. De gateway geeft de ingelogde gebruiker
-// door via headers en verwijdert die headers als een client ze zelf probeert mee te sturen.
+// De boeken staan in de database van de gateway, dus die controleert of het boek bestaat (anders 404).
+// Een ontbrekend of ongeldig bookId weigert de reviews-service zelf met 400.
+async function requireExistingBook(req: Request, _res: Response, next: NextFunction): Promise<void> {
+  const bookId = req.body?.bookId;
+  if (Number.isSafeInteger(bookId) && bookId > 0) await getBook(bookId);
+  next();
+}
+
+// Proxy naar de interne reviews-microservice. De gateway bewijst wie hij is met een sleutel en geeft
+// de ingelogde gebruiker door via headers; headers die een client zelf meestuurt, worden verwijderd.
 const reviewsProxy = createProxyMiddleware<Request, Response>({
   target: `${config.reviewsServiceUrl}/reviews`,
   changeOrigin: true,
   on: {
     proxyReq: (proxyReq, req) => {
       userHeaders.forEach((header) => proxyReq.removeHeader(header));
+      proxyReq.setHeader("x-gateway-key", config.gatewayKey);
       if (req.user) {
         proxyReq.setHeader("x-user-id", String(req.user.id));
         proxyReq.setHeader("x-user-name", encodeURIComponent(req.user.name));
         proxyReq.setHeader("x-user-role", req.user.role);
       }
+      // Stuurt een al gelezen body opnieuw mee; moet na het zetten van de headers gebeuren.
+      fixRequestBody(proxyReq, req);
     },
     error: (_error, _req, res) => {
       const response = res as Response;
@@ -36,4 +48,7 @@ const reviewsProxy = createProxyMiddleware<Request, Response>({
   },
 });
 
-reviewRouter.use(requireLoginForWrites, reviewsProxy);
+reviewRouter.use(requireLoginForWrites);
+// Enkel bij een nieuwe recensie leest de gateway de body, om het boek te controleren.
+reviewRouter.post("/", json(), requireExistingBook);
+reviewRouter.use(reviewsProxy);

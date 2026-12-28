@@ -21,6 +21,6 @@ export function validateBody(schema: z.ZodType) {
 // Zet een id uit de URL om naar een positief geheel getal.
 export function parseId(value: unknown): number {
   const id = typeof value === "string" ? Number(value) : Number.NaN;
-  if (!Number.isInteger(id) || id < 1) throw new HttpError(400, "Ongeldig id");
+  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "Ongeldig id");
   return id;
 }

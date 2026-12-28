@@ -18,7 +18,7 @@ export function validateBody(schema: z.ZodType) {
 // Zet een id uit de URL om naar een positief geheel getal.
 export function parseId(value: unknown): number {
   const id = typeof value === "string" ? Number(value) : Number.NaN;
-  if (!Number.isInteger(id) || id < 1) throw new HttpError(400, "Ongeldig id");
+  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "Ongeldig id");
   return id;
 }
 
@@ -34,6 +34,12 @@ export function errorHandler(error: unknown, _req: Request, res: Response, _next
   }
   if (error instanceof SyntaxError && "body" in error) {
     res.status(400).json({ error: "De body bevat geen geldige JSON" });
+    return;
+  }
+  // De body-parser geeft zijn fouten zelf een 4xx-status, bv. 413 bij een te grote body.
+  const { status } = error as { status?: number };
+  if (status && status >= 400 && status < 500) {
+    res.status(status).json({ error: status === 413 ? "De body is te groot" : "De aanvraag kan niet verwerkt worden" });
     return;
   }
   console.error(error);
