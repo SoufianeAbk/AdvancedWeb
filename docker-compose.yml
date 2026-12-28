@@ -1,0 +1,19 @@
+services:
+  # Message broker voor de events van de microservices naar de API-server.
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  # Het volledige project als Docker-image (npm run build).
+  app:
+    image: advancedweb
+    build: .
+    depends_on:
+      - rabbitmq
+    environment:
+      RABBITMQ_URL: amqp://rabbitmq:5672
+    ports:
+      - "3000:3000"
+      - "3002:3002"
